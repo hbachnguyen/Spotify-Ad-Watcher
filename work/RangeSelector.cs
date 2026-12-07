@@ -74,9 +74,9 @@ internal sealed class RangeSelector : Panel
 
     void PaintTrack(Graphics g, int offset)
     {
-        g.Clear(BackColor);
         var state = g.Save();
         g.TranslateTransform(-offset, 0);
+        WatcherWindow.PaintSurface(this, g);
         g.SmoothingMode = SmoothingMode.AntiAlias;
         float pad = Height * .07f;
         FillRound(g, 0, 0, Width, Height, Height * .23f, ControlPaint.Light(BackColor, .06f));

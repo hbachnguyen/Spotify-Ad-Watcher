@@ -7,6 +7,10 @@ using System.Windows.Forms;
 
 internal sealed partial class WatcherWindow : Form
 {
+    // Compose transparent child controls with their parent before presenting a frame.
+    protected override CreateParams CreateParams {
+        get { var cp=base.CreateParams; cp.ExStyle |= 0x02000000; return cp; }
+    }
     readonly Label heading = new Label();
     readonly Label detail = new Label();
     readonly Label artist = new Label();
@@ -29,6 +33,37 @@ internal sealed partial class WatcherWindow : Form
                 ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -6, -5), ForeColor, fill);
         }
     }
+    sealed class WindowDot : Button {
+        readonly Color fill;
+        readonly string symbol;
+        internal WindowDot(string label,string symbol,Color fill,int x){
+            this.fill=fill;this.symbol=symbol;AccessibleName=label;Cursor=Cursors.Hand;
+            Bounds=new Rectangle(x,8,20,24);DoubleBuffered=true;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;PaintSurface(this,g);g.SmoothingMode=SmoothingMode.AntiAlias;
+            float d=Width*.60f;
+            var circle=new RectangleF((Width-d)/2,(Height-d)/2,d,d);
+            using(var brush=new SolidBrush(fill))g.FillEllipse(brush,circle);
+            using(var rim=new Pen(Color.FromArgb(45,0,0,0)))g.DrawEllipse(rim,circle);
+            if(ClientRectangle.Contains(PointToClient(MousePosition)) || Focused && ShowFocusCues){
+                float cx=circle.Left+d/2, cy=circle.Top+d/2, r=d*.21f;
+                using(var pen=new Pen(Color.FromArgb(80,45,30),d*.10f)){
+                    pen.StartCap=pen.EndCap=LineCap.Round;
+                    if(symbol=="×"){
+                        g.DrawLine(pen,cx-r,cy-r,cx+r,cy+r);
+                        g.DrawLine(pen,cx-r,cy+r,cx+r,cy-r);
+                    }else if(symbol=="−"){
+                        g.DrawLine(pen,cx-r,cy,cx+r,cy);
+                    }else{
+                        g.DrawLine(pen,cx,cy-r,cx,cy+r);
+                        g.DrawLines(pen,new[]{new PointF(cx-r,cy),new PointF(cx,cy+r),new PointF(cx+r,cy)});
+                    }
+                }
+            }
+        }
+    }
+    internal event EventHandler QuitRequested;
     Color clay = Color.FromArgb(155, 76, 53);
     sealed class LogoPanel : Panel
     {
@@ -47,6 +82,7 @@ internal sealed partial class WatcherWindow : Form
 
     internal WatcherWindow()
     {
+        DoubleBuffered=true;
         SuspendLayout();
         Text = "Spotify Ad Watcher";
         BackColor = Color.White;
@@ -124,10 +160,13 @@ internal sealed partial class WatcherWindow : Form
         Toggle.FlatAppearance.BorderSize = 0;
         Toggle.BackColor = clay;
         Toggle.ForeColor = Color.White;
-        var hide = new RoundedButton { Bounds = new Rectangle(468, 581, 120, 38), Text = "Hide to tray", FlatStyle = FlatStyle.Flat, BackColor = Color.FromArgb(246,246,246) };
-        hide.FlatAppearance.BorderSize = 0;
-        hide.Click += delegate { Hide(); };
-        Controls.AddRange(new Control[] { mark, brand, heading, cover, artist, detail, rule, section, ranges, lastBreak, bottomRule, Toggle, hide });
+        var close=new WindowDot("Quit watcher","×",Color.FromArgb(255,95,87),10);
+        var minimize=new WindowDot("Minimize","−",Color.FromArgb(255,189,46),30);
+        var tray=new WindowDot("Hide to tray","↓",Color.FromArgb(40,200,64),50);
+        close.Click+=delegate{if(QuitRequested!=null)QuitRequested(this,EventArgs.Empty);};
+        minimize.Click+=delegate{WindowState=FormWindowState.Minimized;};
+        tray.Click+=delegate{Hide();};
+        Controls.AddRange(new Control[] { mark, brand, heading, cover, artist, detail, rule, section, ranges, lastBreak, bottomRule, Toggle, close, minimize, tray });
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
         };

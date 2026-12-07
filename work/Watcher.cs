@@ -105,6 +105,7 @@ internal sealed class Watcher : ApplicationContext
         pause.CheckOnClick = true;
         pause.Click += delegate { previousAdPid = 0; resumeUntil = DateTime.MinValue; SetStatus(pause.Checked ? "Paused" : "Watching Spotify"); };
         quit.Click += delegate { ExitThread(); };
+        window.QuitRequested += delegate { quit.PerformClick(); };
         window.Toggle.Click += delegate { pause.PerformClick(); };
         pause.EnabledChanged += delegate { window.Toggle.Enabled = pause.Enabled; };
         icon.DoubleClick += delegate { window.Reveal(); };

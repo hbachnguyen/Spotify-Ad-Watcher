@@ -30,8 +30,8 @@ internal sealed partial class WatcherWindow
         protected override void OnRenderToolStripBackground(ToolStripRenderEventArgs e){e.Graphics.Clear(e.ToolStrip.BackColor);}
         protected override void OnRenderToolStripBorder(ToolStripRenderEventArgs e){}
         protected override void OnRenderItemText(ToolStripItemTextRenderEventArgs e){
-            TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,new Rectangle(radius*3,0,e.Item.Width-radius*7,e.Item.Height),
-                e.Item.ForeColor,TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
+            TextRenderer.DrawText(e.Graphics,e.Text,e.TextFont,new Rectangle(radius*5,0,e.Item.Width-radius*7,e.Item.Height),
+                e.Item.ForeColor,TextFormatFlags.Right|TextFormatFlags.VerticalCenter|TextFormatFlags.SingleLine|TextFormatFlags.NoPadding);
         }
         protected override void OnRenderMenuItemBackground(ToolStripItemRenderEventArgs e){
             var item=(ToolStripMenuItem)e.Item;
@@ -39,7 +39,7 @@ internal sealed partial class WatcherWindow
             var p=palette();e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
             using(var fill=new SolidBrush(item.Selected?p[4]:Color.FromArgb(18,p[1]))) e.Graphics.FillRectangle(fill,0,0,item.Width,item.Height);
             if(item.Checked){
-                float x=item.Width-3.6f*radius, y=item.Height/2f;
+                float x=2f*radius, y=item.Height/2f;
                 using(var pen=new Pen(p[2],radius*.24f)){
                     pen.StartCap=pen.EndCap=LineCap.Round;
                     pen.LineJoin=LineJoin.Round;
@@ -84,7 +84,7 @@ internal sealed partial class WatcherWindow
         try {
             Directory.CreateDirectory(data);
             string path=Path.Combine(data,"appearance.txt");
-            File.WriteAllLines(path+".tmp",new[]{names[theme],selection});
+            File.WriteAllLines(path+".tmp",new[]{names[theme],selection,liveGlass?"live":"wallpaper",TopMost?"pinned":"unpinned"});
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         } catch(Exception e){MessageBox.Show(this,e.Message,"Saving appearance");}
     }
@@ -107,7 +107,7 @@ internal sealed partial class WatcherWindow
         g.DrawImageUnscaled(form.BackgroundImage,-offset.X,-offset.Y);
     }
     void ApplyAppearance(){
-        var p=Palette(theme); BackColor=p[0];ForeColor=p[1];clay=p[5];
+        if(!Glass)ResetGlass();var p=Palette(theme); BackColor=p[0];ForeColor=p[1];clay=p[5];
         StyleChildren(this,p);Toggle.BackColor=p[5];Toggle.ForeColor=p[6];artist.ForeColor=lastBreak.ForeColor=p[2];
         var old=BackgroundImage; BackgroundImage=null;if(old!=null)old.Dispose();
         if(Glass)RefreshGlass(true);
@@ -157,6 +157,9 @@ internal sealed partial class WatcherWindow
         var menu=new ContextMenuStrip { DropShadowEnabled=false,AutoSize=false, ShowImageMargin=false, ShowCheckMargin=false, Font=Font,
             Padding=new Padding(0,px(8),0,px(8)), Renderer=new NavigationRenderer(()=>Palette(theme),px(6)) };
         menu.Items.Add("Overview",null,delegate{show(null);});menu.Items.Add("History",null,delegate{show(historyPage);});menu.Items.Add("Restart history",null,delegate{show(restarts);});menu.Items.Add("Personalization",null,delegate{show(prefs);});
+        var pin=new ToolStripMenuItem("Always on top");
+        pin.Click+=delegate{TopMost=!TopMost;pin.Checked=TopMost;SaveTheme();};
+        menu.Items.Add(pin);
         foreach(ToolStripMenuItem item in menu.Items){
             item.AutoSize=false;item.Size=new Size(px(154),px(30));
             item.Padding=Padding.Empty;item.Margin=Padding.Empty;
@@ -170,22 +173,42 @@ internal sealed partial class WatcherWindow
             DwmSetWindowAttribute(menu.Handle,33,ref square,sizeof(int));
             foreach(ToolStripItem row in menu.Items)row.Width=menu.ClientSize.Width;
         };
-        menu.Size=new Size(px(154)+menu.Padding.Horizontal,4*px(30)+menu.Padding.Vertical);
+        menu.Size=new Size(px(154)+menu.Padding.Horizontal,menu.Items.Count*px(30)+menu.Padding.Vertical);
         hamburger.Click+=delegate{
             var palette=Palette(theme);menu.BackColor=palette[0];
             int active=historyPage.Visible?1:(restarts.Visible?2:(prefs.Visible||library.Visible?3:0));
-            for(int i=0;i<menu.Items.Count;i++){menu.Items[i].ForeColor=palette[1];((ToolStripMenuItem)menu.Items[i]).Checked=i==active;}
+            for(int i=0;i<menu.Items.Count;i++){menu.Items[i].ForeColor=palette[1];((ToolStripMenuItem)menu.Items[i]).Checked=menu.Items[i]==pin?TopMost:i==active;}
             menu.Show(hamburger,new Point(hamburger.Width-menu.Width,hamburger.Height+px(5)));
         };
         prefs.Controls.Add(new Label{Text="Themes",AutoSize=true,Font=new Font(Font,FontStyle.Bold),Location=new Point(px(52),px(149))});
-        Action appearance=delegate{ApplyAppearance();};
+        Action appearance=ApplyAppearance;
         for(int i=0;i<names.Length;i++){
             int index=i;var b=new PaletteCard{Text=names[i],Swatches=Palette(i),Selected=()=>theme==index,Accent=()=>clay,
                 Bounds=new Rectangle(px(52+(i%3)*182),px(184+(i/3)*82),px(171),px(70)),Cursor=Cursors.Hand};
             prefs.Controls.Add(b);b.Click+=delegate{theme=index;appearance();SaveTheme();};
+            if(names[index]=="Frosted Glass"){
+                var dots=new Button{Text="•••",AccessibleName="Frosted Glass options",FlatStyle=FlatStyle.Flat,
+                    Bounds=new Rectangle(b.Right-px(41),b.Top+px(32),px(32),px(29)),Cursor=Cursors.Hand,
+                    Margin=Padding.Empty,Padding=Padding.Empty,UseVisualStyleBackColor=false};
+                dots.FlatAppearance.BorderSize=0;
+                prefs.Controls.Add(dots);dots.BringToFront();
+                var sources=new ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=true,Font=Font};
+                foreach(string option in new[]{"Desktop wallpaper","Live behind window"}){
+                    bool live=option=="Live behind window";
+                    sources.Items.Add(option,null,delegate{theme=index;liveGlass=live;appearance();SaveTheme();});
+                }
+                dots.Click+=delegate{
+                    var palette=Palette(theme);
+                    sources.BackColor=palette[3];sources.ForeColor=palette[1];
+                    ((ToolStripMenuItem)sources.Items[0]).Checked=!liveGlass;
+                    ((ToolStripMenuItem)sources.Items[1]).Checked=liveGlass;
+                    sources.Show(dots,new Point(dots.Width-sources.PreferredSize.Width,dots.Height));
+                };
+                dots.Disposed+=delegate{sources.Dispose();};
+            }
         }
         var plus=button(prefs,"+",234,348,171,62);plus.Font=new Font("Segoe UI Light",19);plus.AccessibleName="Open image library";
-        button(prefs,"Back to overview",52,446,152,40).Click+=delegate{show(null);};
+        button(prefs,"Back to overview",52,435,152,40).Click+=delegate{show(null);};
         var upload=button(library,"Upload image",52,153,145,38);
         library.Controls.Add(new Label{Text="PNG, JPG, WebP · 20 MB max · 1280 × 1280 px suggested",AutoSize=true,Location=new Point(px(52),px(205)),Font=new Font("Segoe UI",9)});
         var grid=new FixedGallery{Tag="backgroundSurface",Bounds=new Rectangle(px(48),px(240),px(540),px(225))};library.Controls.Add(grid);
@@ -224,7 +247,8 @@ internal sealed partial class WatcherWindow
             appearance();SaveTheme();gallery();
         }};
         string settings=Path.Combine(data,"appearance.txt");
-        if(File.Exists(settings)){var lines=File.ReadAllLines(settings);theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];}
+        TopMost=true;
+        if(File.Exists(settings)){var lines=File.ReadAllLines(settings);theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));TopMost=lines.Length<4 || lines[3]!="unpinned";liveGlass=lines.Length>2 && lines[2]=="live";if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];}
         appearance();
         InstallGlassRefresh();
     }
