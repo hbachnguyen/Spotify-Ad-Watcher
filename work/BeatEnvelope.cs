@@ -10,10 +10,12 @@ internal sealed class BeatEnvelope
         if (!initialized) { baseline = previous = peak; initialized = true; }
         float rise = peak - previous;
         float excess = peak - baseline;
-        // Suppress small fluctuations around the recent level, even in quiet passages.
-        float onset = Math.Max(0, Math.Min(excess - (.016f + baseline * .09f),
-                                           2.5f * (rise - .008f)));
-        float accent = Math.Min(1, onset / (.19f + baseline * .26f));
+        // Measure rises against the local level so steady audio stays quiet.
+        float onset = Math.Max(0, Math.Min(excess - (.009f + baseline * .06f),
+                                           3f * (rise - .004f)));
+        float accent = Math.Min(1, onset / (.14f + baseline * .21f));
+        // Lift softer accents while keeping full-strength hits at the same height.
+        accent *= 1.65f - .65f * accent;
         pulse = Math.Max(accent, pulse * .78f);
         baseline += (peak - baseline) * .10f;
         previous = peak;

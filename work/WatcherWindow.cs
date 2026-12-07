@@ -92,6 +92,7 @@ internal sealed partial class WatcherWindow : Form
         AutoScaleDimensions = new SizeF(96, 96);
         FormBorderStyle = FormBorderStyle.None;
         MaximizeBox = false;
+        Resize+=delegate{cover.SyncTimer();};
         Icon = new Icon(typeof(WatcherWindow), "Watcher.ico");
         StartPosition = FormStartPosition.CenterScreen;
         ClientSize = new Size(640, 660);
@@ -114,7 +115,7 @@ internal sealed partial class WatcherWindow : Form
             }
         };
         var brand = new Label { Font = new Font(Font,FontStyle.Bold), Text = "Spotify Ad Watcher", AutoSize = true, Location = new Point(85, 43) };
-        heading.Bounds = new Rectangle(48, 140, 545, 62);
+        heading.Bounds = new Rectangle(48, 159, 545, 62);
         heading.Font = new Font("Georgia", 32f);
         animation.Tick += delegate {
             float peak=meter.Peak();
@@ -125,7 +126,8 @@ internal sealed partial class WatcherWindow : Form
         VisibleChanged += delegate { animation.Enabled = Visible && motion == Motion.Play; };
         detail.Font = new Font("Segoe UI", 13f);
         detail.Bounds = new Rectangle(32, 149, 435, 30);
-        cover.Bounds = new Rectangle(52, 217, 70, 70);
+        cover.Bounds = new Rectangle(52, 202, 104, 104);
+        cover.ModeChanged+=LayoutTrack;
         artist.ForeColor = Color.FromArgb(100, 94, 88);
         artist.Font = new Font("Segoe UI", 9f);
         artist.AutoEllipsis = true;
@@ -166,7 +168,7 @@ internal sealed partial class WatcherWindow : Form
         close.Click+=delegate{if(QuitRequested!=null)QuitRequested(this,EventArgs.Empty);};
         minimize.Click+=delegate{WindowState=FormWindowState.Minimized;};
         tray.Click+=delegate{Hide();};
-        Controls.AddRange(new Control[] { mark, brand, heading, cover, artist, detail, rule, section, ranges, lastBreak, bottomRule, Toggle, close, minimize, tray });
+        Controls.AddRange(new Control[] { mark, brand, heading, cover, artist, detail, rule, section, ranges, lastBreak, bottomRule, Toggle, songHeart, close, minimize, tray });
         FormClosing += delegate(object sender, FormClosingEventArgs e) {
             if (e.CloseReason == CloseReason.UserClosing) { e.Cancel = true; Hide(); }
         };
@@ -188,7 +190,7 @@ internal sealed partial class WatcherWindow : Form
     {
         if (motion == next) return;
         motion = next;
-        cover.SetPaused(next == Motion.Hold);
+        cover.SetMotion(next);
         animation.Enabled = motion == Motion.Play && Visible;
         if (motion != Motion.Play) {
             beat.Reset();
@@ -233,16 +235,56 @@ internal sealed partial class WatcherWindow : Form
         base.Dispose(disposing);
     }
 
-    bool hasCover;
+    internal static void DrawHeart(Graphics g,Rectangle box,Color ink,bool filled){
+        var state=g.Save();
+        float size=Math.Min(box.Width,box.Height)*.49f;
+        g.TranslateTransform(box.X+(box.Width-size)/2,box.Y+(box.Height-size)/2);
+        g.ScaleTransform(size/20,size/20);
+        g.SmoothingMode=SmoothingMode.AntiAlias;
+        using(var path=new GraphicsPath()){
+            path.AddBezier(10,17,8,15,1,10,1,6);
+            path.AddBezier(1,6,1,1,7,0,10,5);
+            path.AddBezier(10,5,13,0,19,1,19,6);
+            path.AddBezier(19,6,19,10,12,15,10,17);
+            path.CloseFigure();
+            if(filled)using(var brush=new SolidBrush(ink))g.FillPath(brush,path);
+            using(var pen=new Pen(ink,1.6f))g.DrawPath(pen,path);
+        }
+        g.Restore(state);
+    }
+    sealed class HeartButton : Button {
+        internal bool Filled;
+        internal HeartButton(){Cursor=Cursors.Hand;DoubleBuffered=true;}
+        protected override void OnPaint(PaintEventArgs e){
+            PaintSurface(this,e.Graphics);DrawHeart(e.Graphics,ClientRectangle,ForeColor,Filled);
+            if(Focused && ShowFocusCues)ControlPaint.DrawFocusRectangle(e.Graphics,ClientRectangle);
+        }
+    }
+    readonly HeartButton songHeart=new HeartButton{Visible=false};
+    History songHistory;
+    string currentSong;
+    void UpdateSongHeart(){
+        songHeart.Visible=currentSong!=null;
+        songHeart.Filled=songHistory!=null && songHistory.IsFavorite(currentSong);
+        songHeart.AccessibleName=songHeart.Filled?"Unheart this song":"Heart this song";
+        songHeart.Invalidate();
+    }    bool hasCover;
     string measuredTitle;
     Size measuredSize;
     int bottomPadding;
     void LayoutTrack()
     {
-        int left = hasCover ? cover.Right + cover.Width / 5 : cover.Left;
-        int width = ClientSize.Width - cover.Left - left;
-        int line = cover.Height * 2 / 5;
-        int middle = cover.Top + cover.Height / 2;
+        int artWidth=cover.Width;
+        int artBottom=cover.Bottom;
+        int extent=hasCover?cover.ArtworkExtent:cover.SleeveSize;
+        heading.Top=artBottom-extent-heading.Height-(int)Math.Round(cover.SleeveSize*15.0/70);
+        int left = hasCover ? cover.Left+artWidth+cover.SleeveSize/5 : cover.Left;
+        int right=ClientSize.Width-cover.Left;
+        int buttonSize=cover.SleeveSize/2;
+        songHeart.SetBounds(right-buttonSize,artBottom-buttonSize,buttonSize,buttonSize);
+        int width = Math.Max(1,right-left-(currentSong==null?0:buttonSize));
+        int line = cover.SleeveSize * 2 / 5;
+        int middle = artBottom-cover.SleeveSize/2;
         if (hasCover && artist.Text.Length > 0) {
             detail.TextAlign = ContentAlignment.BottomLeft;
             var size = new Size(width, line);
@@ -265,7 +307,7 @@ internal sealed partial class WatcherWindow : Form
                     }
                 }
             }
-            int top = cover.Bottom - line + bottomPadding;
+            int top = artBottom - line + bottomPadding;
             artist.SetBounds(left, top-line, width, line);
             detail.SetBounds(left, top, width, line);
             return;
@@ -287,6 +329,9 @@ internal sealed partial class WatcherWindow : Form
         heading.Text = status;
         int split = status == "Watching Spotify" ? description.IndexOf(" - ", StringComparison.Ordinal) : -1;
         if (status == "Watching Spotify" && split < 0) split = description.IndexOf(" — ", StringComparison.Ordinal);
+        string track=split>0?description:null;
+        currentSong=track;
+        UpdateSongHeart();
         artist.Text = split > 0 ? description.Substring(0, split) : "";
         artist.Visible = split > 0;
         detail.ForeColor = split > 0 ? ForeColor : artist.ForeColor;
@@ -304,17 +349,32 @@ internal sealed partial class WatcherWindow : Form
 
     internal void BindHistory(History history)
     {
+        songHistory=history;
+        songHeart.Click+=delegate{history.ToggleFavorite(currentSong);};
         float scale = ClientSize.Width / 640f;
         var page = new Panel { Visible=false, Tag="historySurface", BackColor=Color.Transparent,
             Padding=new Padding((int)(52*scale),(int)(66*scale),(int)(52*scale),(int)(30*scale)) };
         var heading = new Label { Text="Listening history", Dock=DockStyle.Top, Height=(int)(66*scale), Font=new Font("Georgia",32f) };
         var subtitle = new Label { Dock=DockStyle.Top, Height=(int)(40*scale) };
         var list = new HistoryRows(history,scale){Dock=DockStyle.Fill};
+        bool saved=false;
+        int side=(int)(36*scale);
+        var library=new HeartButton{Size=new Size(side,side),Anchor=AnchorStyles.Right|AnchorStyles.Top};
+        heading.Controls.Add(library);
+        heading.SizeChanged+=delegate{library.Location=new Point(heading.Width-side,(heading.Height-side)/2);};
         Action refresh=delegate{
+            UpdateSongHeart();
             if(!page.Visible)return;
-            int count=list.Reload();
-            subtitle.Text=history.Notice??(count==0?"No plays recorded in the past 3 days.":"Past 3 days · Most recent first");
+            heading.Text=saved?"Hearted songs":"Listening history";
+            library.Filled=saved;
+            library.AccessibleName=saved?"Back to listening history":"Open hearted songs";
+            library.Invalidate();
+            int count=list.Reload(saved);
+            subtitle.Text=history.Notice??(saved?(count==0?"No hearted songs yet.":"Saved songs · Most recent first"):
+                (count==0?"No plays recorded in the past 3 days.":"Past 3 days · Most recent first"));
         };
+        library.Click+=delegate{saved=!saved;refresh();};
+        page.VisibleChanged+=delegate{if(!page.Visible)saved=false;else refresh();};
         history.Changed+=refresh;
         page.Controls.AddRange(new Control[]{list,subtitle,heading});
         Controls.Add(page);

@@ -49,7 +49,7 @@ internal sealed class GlassSurfaces
         return host;
     }
 
-    static bool DrawWindow(Graphics target, IntPtr window, Rectangle area, Size size) {
+    static bool DrawWindow(Graphics target,IntPtr window,Rectangle area,Size size){
         var bounds = Bounds(window);
         var part = Rectangle.Intersect(bounds, area);
         if (part.IsEmpty || part.Width <= 0 || part.Height <= 0 || (long)bounds.Width*bounds.Height > 36000000) return false;
@@ -100,6 +100,7 @@ internal sealed class GlassSurfaces
                 if (bounds.Contains(area)) { covered=true; break; }
             }
         }
+
         IntPtr wallpaper=covered?IntPtr.Zero:WallpaperHost(area);
         if (layers.Count==0 && wallpaper==IntPtr.Zero) return null;
         using (var small = new Bitmap(Math.Max(2,area.Width/18),Math.Max(2,area.Height/18)))

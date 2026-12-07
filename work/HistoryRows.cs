@@ -18,8 +18,11 @@ internal sealed class HistoryRows : FixedViewport
         SetStyle(ControlStyles.UserPaint|ControlStyles.OptimizedDoubleBuffer|ControlStyles.AllPaintingInWmPaint|ControlStyles.SupportsTransparentBackColor,true);
         BackColor=Color.Transparent;TabStop=true;AccessibleName="Played songs";
     }
-    internal int Reload(){
-        rows=history.Recent.ToArray();ContentHeight(rows.Length*rowHeight);Invalidate();return rows.Length;
+    bool savedView;
+    internal int Reload(bool saved){
+        if(savedView!=saved)ScrollToTop();
+        savedView=saved;
+        rows=(saved?history.Favorites:history.Recent).ToArray();ContentHeight(rows.Length*rowHeight);Invalidate();return rows.Length;
     }
     
     protected override void OnPaint(PaintEventArgs e){
@@ -37,8 +40,9 @@ internal sealed class HistoryRows : FixedViewport
                 }
                 if(b!=null){used.Add(key);e.Graphics.DrawImage(b,new Rectangle(0,y,artSize,artSize));}
             }
+            WatcherWindow.DrawHeart(e.Graphics,HeartBounds(y),ForeColor,history.IsFavorite((string)row.Attribute("track")));
             string[] parts=((string)row.Attribute("track")).Split(new[]{" - "," — "},2,StringSplitOptions.None);
-            int x=artSize+gap,w=Math.Max(1,ViewWidth-x-4);
+            int x=artSize+gap,w=Math.Max(1,ViewWidth-x-HeartWidth-4);
             var flags=TextFormatFlags.Left|TextFormatFlags.VerticalCenter|TextFormatFlags.EndEllipsis|TextFormatFlags.SingleLine|TextFormatFlags.NoPrefix|TextFormatFlags.NoPadding;
             int h=artSize/3;
             TextRenderer.DrawText(e.Graphics,parts.Length==2?parts[0]:"",smallFont,new Rectangle(x,y,w,h),ForeColor,flags);
@@ -47,5 +51,12 @@ internal sealed class HistoryRows : FixedViewport
         }
         foreach(var key in covers.Keys.Where(k=>!used.Contains(k)).ToArray()){covers[key].Dispose();covers.Remove(key);}
     }
-    protected override void Dispose(bool disposing){if(disposing){foreach(var b in covers.Values)b.Dispose();songFont.Dispose();smallFont.Dispose();}base.Dispose(disposing);}
+    int HeartWidth {get{return artSize/2;}}
+    Rectangle HeartBounds(int y){return new Rectangle(ViewWidth-HeartWidth,y+(artSize-HeartWidth)/2,HeartWidth,HeartWidth);}
+    protected override void OnMouseClick(MouseEventArgs e){
+        base.OnMouseClick(e);
+        int index=(Offset+e.Y)/rowHeight;
+        if(e.Button==MouseButtons.Left && index>=0 && index<rows.Length && HeartBounds(index*rowHeight-Offset).Contains(e.Location))
+            history.ToggleFavorite((string)rows[index].Attribute("track"));
+    }    protected override void Dispose(bool disposing){if(disposing){foreach(var b in covers.Values)b.Dispose();songFont.Dispose();smallFont.Dispose();}base.Dispose(disposing);}
 }

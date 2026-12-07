@@ -60,6 +60,7 @@ internal class FixedViewport : Control
     Image source;
     Point origin;
     Color baseColor;
+    protected void ScrollToTop(){bar.Value=0;}
     protected int Offset { get { return bar.Value; } }
     protected int ViewWidth { get { return Width-(contentHeight>Height?bar.Width:0); } }
     internal FixedViewport(){

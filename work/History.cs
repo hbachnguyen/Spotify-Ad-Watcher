@@ -12,6 +12,19 @@ internal sealed class History
 {
     readonly string file = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Data", "history.xml");
     readonly List<XElement> plays = new List<XElement>();
+    readonly List<XElement> favorites=new List<XElement>();
+    internal IEnumerable<XElement> Favorites { get { return favorites.AsEnumerable().Reverse(); } }
+    internal bool IsFavorite(string track){return favorites.Any(f=>(string)f.Attribute("track")==track);}
+    internal void ToggleFavorite(string track){
+        if(!readable || string.IsNullOrWhiteSpace(track))return;
+        if(favorites.RemoveAll(f=>(string)f.Attribute("track")==track)==0){
+            var favorite=new XElement("favorite",new XAttribute("track",track),new XAttribute("utc",DateTime.UtcNow));
+            var play=plays.LastOrDefault(p=>(string)p.Attribute("track")==track && p.Attribute("cover")!=null);
+            if(play!=null)favorite.SetAttributeValue("cover",(string)play.Attribute("cover"));
+            favorites.Add(favorite);
+        }
+        dirty=true;Refresh();
+    }
     string current;
     bool dirty, readable = true;
     internal event Action Changed;
@@ -22,7 +35,7 @@ internal sealed class History
     }
     internal void SaveCover(string track, Image image)
     {
-        var matches = plays.Where(p => (string)p.Attribute("track") == track).ToArray();
+        var matches = plays.Concat(favorites).Where(p => (string)p.Attribute("track") == track).ToArray();
         if (matches.Length == 0 || !readable) return;
         try {
             using (var thumb = new Bitmap(image))
@@ -47,10 +60,10 @@ internal sealed class History
     {
         try {
             if (File.Exists(file))
-                foreach (var play in XDocument.Load(file).Root.Elements("play")) {
+                foreach (var play in XDocument.Load(file).Root.Elements().Where(e=>e.Name=="play" || e.Name=="favorite")) {
                     DateTime utc;
                     if (DateTime.TryParse((string)play.Attribute("utc"), out utc) && play.Attribute("track") != null)
-                        plays.Add(play);
+                        (play.Name=="play"?plays:favorites).Add(play);
                 }
         } catch (Exception) { readable = false; Notice = "Saved history could not be read."; }
         Refresh();
@@ -75,11 +88,11 @@ internal sealed class History
         if (!dirty) return;
         if (readable) try {
             Directory.CreateDirectory(Path.GetDirectoryName(file));
-            new XDocument(new XElement("history", plays)).Save(file + ".tmp");
+            new XDocument(new XElement("history", plays,favorites)).Save(file + ".tmp");
             if (File.Exists(file)) File.Replace(file + ".tmp", file, null);
             else File.Move(file + ".tmp", file);
             if (Directory.Exists(Covers)) {
-                var used = new HashSet<string>(plays.Select(p => (string)p.Attribute("cover")));
+                var used = new HashSet<string>(plays.Concat(favorites).Select(p => (string)p.Attribute("cover")));
                 foreach (var path in Directory.GetFiles(Covers,"*.png")) {
                     var key = Path.GetFileNameWithoutExtension(path);
                     if (CoverFile(key) != null && !used.Contains(key)) File.Delete(path);

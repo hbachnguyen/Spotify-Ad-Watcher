@@ -264,4 +264,52 @@
     <WindowsMedia>—</WindowsMedia>
     <RestartMilliseconds>2665</RestartMilliseconds>
   </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T05:51:06.9117202Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>7055</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T06:14:40.5295424Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>3388</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T12:39:39.5352575Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>6284</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T12:48:19.5705804Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>4436</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T12:56:50.0800435Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>4184</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T13:20:00.4165492Z</ConfirmedUtc>
+    <Reason>Repeated dash ad marker</Reason>
+    <WindowsMedia>—</WindowsMedia>
+    <RestartMilliseconds>5723</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T13:27:04.3418295Z</ConfirmedUtc>
+    <Reason>No recognized track; Next and Previous disabled</Reason>
+    <WindowsMedia>What’s in your wallet? · Capital One Canada</WindowsMedia>
+    <RestartMilliseconds>5262</RestartMilliseconds>
+  </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-07T13:34:13.7621591Z</ConfirmedUtc>
+    <Reason>No recognized track; Next and Previous disabled</Reason>
+    <WindowsMedia>Naughty, meet Nice. · Prime Video</WindowsMedia>
+    <RestartMilliseconds>3970</RestartMilliseconds>
+  </BreakRecord>
 </ArrayOfBreakRecord>

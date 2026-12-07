@@ -8,6 +8,7 @@ using Microsoft.Win32;
 internal sealed partial class WatcherWindow
 {
     bool liveGlass, capturing;
+    bool forceRefreshPending;
     int revision;
     DateTime nextFrame;
     readonly GlassSurfaces glassCapture=new GlassSurfaces();
@@ -30,8 +31,10 @@ internal sealed partial class WatcherWindow
     async void RefreshGlass(bool force){
         if(force){revision++;nextFrame=DateTime.MinValue;}
         if(!Visible || WindowState==FormWindowState.Minimized){glassTimer.Stop();return;}
-        if(Visible && Glass){glassTimer.Interval=liveGlass?64:250;glassTimer.Start();}
-        if(capturing || !Glass || !Visible || !IsHandleCreated || ClientSize.Width<1 || ClientSize.Height<1)return;
+        if(Visible && Glass){glassTimer.Interval=liveGlass?64:10000;glassTimer.Start();}
+        if(capturing){forceRefreshPending|=force;return;}
+        forceRefreshPending=false;
+        if(!Glass || !Visible || !IsHandleCreated || ClientSize.Width<1 || ClientSize.Height<1)return;
         int generation=revision;
         var area=RectangleToScreen(ClientRectangle);
         var window=Handle;
@@ -55,7 +58,12 @@ internal sealed partial class WatcherWindow
                 lastGoodFrame=DateTime.UtcNow;
             }
         }catch(System.Runtime.InteropServices.ExternalException){nextFrame=DateTime.UtcNow.AddSeconds(1);}
-        finally{if(frame!=null)frame.Dispose();capturing=false;}
+        finally{
+            if(frame!=null)frame.Dispose();
+            capturing=false;
+            if(generation!=revision && forceRefreshPending && !IsDisposed && !Disposing && Visible && Glass && WindowState!=FormWindowState.Minimized)
+                RefreshGlass(true);
+        }
     }
     void RenderStaticWallpaper(bool force){
         var display=Screen.FromControl(this).Bounds;

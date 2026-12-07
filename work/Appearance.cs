@@ -134,7 +134,7 @@ internal sealed partial class WatcherWindow
             page.Dock=DockStyle.None;page.Bounds=new Rectangle(0,px(70),ClientSize.Width,ClientSize.Height-px(70));page.Visible=false;
             if(page.Parent==null) Controls.Add(page);
         }
-        Action<Panel> show=page=>{foreach(var panel in new[]{historyPage,prefs,library,restarts})panel.Visible=panel==page;if(page!=null)page.BringToFront();if(page==historyPage)refresh();if(page==restarts)refreshRestarts();};
+        Action<Panel> show=page=>{cover.SetOverview(page==null);foreach(var panel in new[]{historyPage,prefs,library,restarts})panel.Visible=panel==page;if(page!=null)page.BringToFront();if(page==historyPage)refresh();if(page==restarts)refreshRestarts();};
         foreach(var c in Controls.Cast<Control>().Where(c=>c==mark || c.Text=="Spotify Ad Watcher")){c.Cursor=Cursors.Hand;c.Click+=delegate{show(null);};}
         Func<Control,string,int,int,int,int,Button> button=(parent,text,x,y,w,h)=>{
             var b=new RoundedButton{Text=text,Bounds=new Rectangle(px(x),px(y),px(w),px(h)),Cursor=Cursors.Hand};parent.Controls.Add(b);return b;};
