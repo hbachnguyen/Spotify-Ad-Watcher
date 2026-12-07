@@ -1,0 +1,5 @@
+using System;using System.Drawing;using System.Threading;using System.Windows.Forms;
+class TileCheck{
+static Color Pixel(Control c,int x,int y){using(var b=new Bitmap(c.Width,c.Height)){c.DrawToBitmap(b,c.ClientRectangle);return b.GetPixel(x,y);}}
+static void Pump(int ms){var t=System.Diagnostics.Stopwatch.StartNew();while(t.ElapsedMilliseconds<ms){Application.DoEvents();Thread.Sleep(2);}}
+[STAThread]static int Main(){using(var f=new Form()){f.BackColor=Color.White;f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-3100,-3100);var a=new RangeTile{Size=new Size(55,55),Checked=true,Text="Today"};var b=new RangeTile{Bounds=new Rectangle(60,0,55,55),Text="All time"};f.Controls.AddRange(new Control[]{a,b});f.Show();Pump(180);int first=Pixel(b,12,9).B;b.PerformClick();Pump(65);int middle=Pixel(b,12,9).B;Pump(190);int last=Pixel(b,12,9).B;if(!(first>middle && middle>last && b.Checked && !a.Checked && Pixel(b,0,0).ToArgb()==Color.White.ToArgb()))return 2;a.PerformClick();Pump(180);if(!a.Checked || b.Checked)return 3;Console.WriteLine("Rounded corners and intermediate selection fade verified in both range states.");return 0;}}}

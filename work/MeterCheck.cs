@@ -1,0 +1,1 @@
+class MeterCheck { static void Main(){using(var m=new SpotifyMeter()){float max=0;for(int i=0;i<35;i++){max=System.Math.Max(max,m.Peak());System.Threading.Thread.Sleep(35);}System.Console.WriteLine("Spotify session peak: "+max);}}}

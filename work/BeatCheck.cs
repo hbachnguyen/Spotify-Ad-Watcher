@@ -1,0 +1,2 @@
+using System;
+class BeatCheck { static void Main() {var b=new BeatEnvelope();float noise=0;for(int i=0;i<100;i++)noise=Math.Max(noise,b.Sample(i%2==0?.08f:.09f));float hit=b.Sample(.7f);for(int i=0;i<100;i++)b.Sample(.7f);float steady=b.Sample(.7f);if(noise>.002f||hit!=1||steady>.06f||b.Sample(0)!=0)throw new Exception();Console.WriteLine("quiet {0:F3}, hit {1:F3}, sustained {2:F3}",noise,hit,steady);}}

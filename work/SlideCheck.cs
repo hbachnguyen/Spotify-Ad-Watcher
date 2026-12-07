@@ -1,0 +1,5 @@
+using System;using System.Drawing;using System.Threading;using System.Windows.Forms;
+class SlideCheck {
+ static void Pump(int ms){var t=System.Diagnostics.Stopwatch.StartNew();while(t.ElapsedMilliseconds<ms){Application.DoEvents();Thread.Sleep(2);}}
+ static int Center(RangeSelector r){int sum=0,count=0;foreach(Control c in r.Controls)using(var b=new Bitmap(c.Width,c.Height)){c.DrawToBitmap(b,c.ClientRectangle);for(int x=0;x<c.Width;x++)if(b.GetPixel(x,6).R<230){sum+=c.Left+x;count++;}}return sum/Math.Max(1,count);}
+ [STAThread] static int Main(){using(var f=new Form()){f.StartPosition=FormStartPosition.Manual;f.Location=new Point(-3000,-3000);var r=new RangeSelector{Size=new Size(168,30)};f.Controls.Add(r);f.Show();Pump(30);int a=Center(r);((RadioButton)r.Controls[1]).PerformClick();Pump(77);int mid=Center(r);Pump(150);int b=Center(r);if(a+10>=mid||mid+10>=b||r.Today)return 1;((RadioButton)r.Controls[0]).PerformClick();Pump(200);if(!r.Today||Center(r)!=a)return 2;Console.WriteLine("Selection center (pixels): {0}, {1}, {2}; returned to {0}",a,mid,b);return 0;}}}

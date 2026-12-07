@@ -1,0 +1,2 @@
+using System;using System.Drawing;using System.Linq;
+class ThumbCheck {static void Main(){var h=new History();using(var b=new Bitmap(128,128)){foreach(var t in new[]{"A - One","A - Two"}){h.Observe(t);h.SaveCover(t,b);}}var keys=h.Recent.Select(p=>(string)p.Attribute("cover")).Distinct().ToArray();if(keys.Length!=1)throw new Exception();using(var img=new Bitmap(h.CoverFile(keys[0])))if(img.Size!=new Size(32,32))throw new Exception();Console.WriteLine("Two plays share one 32px thumbnail.");}}
