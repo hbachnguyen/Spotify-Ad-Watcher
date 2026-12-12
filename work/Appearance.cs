@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
@@ -56,7 +56,7 @@ internal sealed partial class WatcherWindow
         "F3F5EE 27332C 526257 E5EADF CBD5C5 52705B FFFFFF",
         "192431 EDF2F6 B1C0D0 243344 34485B 9AB4D0 152330",
         "F7F0E4 382F26 6B5C4E EEE3D2 D9CBB8 875F43 FFFFFF",
-        "302832 F7EEF3 CBBCC9 403443 554558 D8ADC5 30232E","2C3036 F7F8FA D2D6DB 393F47 555D67 B7CADC 19232C"};
+        "302832 F7EEF3 CBBCC9 403443 554558 D8ADC5 30232E","242428 F7F8FA D2D6DB 393F47 555D67 B7CADC 19232C"};
     sealed class PaletteCard : Button {
         internal Color[] Swatches;
         internal Func<bool> Selected;
@@ -79,12 +79,13 @@ internal sealed partial class WatcherWindow
     string ImageDir { get { return Path.Combine(data,"Backgrounds"); } }
     string selection = "";
     int theme;
+    bool Glass { get { return names[theme]=="Frosted Glass"; } }
     Color[] Palette(int index) { return colors[index].Split(' ').Select(x=>ColorTranslator.FromHtml("#"+x)).ToArray(); }
     void SaveTheme() {
         try {
             Directory.CreateDirectory(data);
             string path=Path.Combine(data,"appearance.txt");
-            File.WriteAllLines(path+".tmp",new[]{names[theme],selection,liveGlass?"live":"wallpaper",TopMost?"pinned":"unpinned"});
+            File.WriteAllLines(path+".tmp",new[]{names[theme],selection,TopMost?"pinned":"unpinned"});
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         } catch(Exception e){MessageBox.Show(this,e.Message,"Saving appearance");}
     }
@@ -107,12 +108,13 @@ internal sealed partial class WatcherWindow
         g.DrawImageUnscaled(form.BackgroundImage,-offset.X,-offset.Y);
     }
     void ApplyAppearance(){
-        if(compositeGlassFrames!=Glass){compositeGlassFrames=Glass;if(IsHandleCreated)UpdateStyles();}
-        if(!Glass)ResetGlass();var p=Palette(theme); BackColor=p[0];ForeColor=p[1];clay=p[5];
+        var p=Palette(theme);
+        BackColor=p[0];ForeColor=p[1];clay=p[5];
         StyleChildren(this,p);Toggle.BackColor=p[5];Toggle.ForeColor=p[6];artist.ForeColor=lastBreak.ForeColor=p[2];
         var old=BackgroundImage; BackgroundImage=null;if(old!=null)old.Dispose();
-        if(Glass)RefreshGlass(true);
-        else if(selection!="" && File.Exists(Path.Combine(ImageDir,selection))){
+        // CornerNote dark glass (#EB242428). Windows composites the window directly.
+        Opacity=Glass ? 235.0/255 : 1.0;
+        if(!Glass && selection!="" && File.Exists(Path.Combine(ImageDir,selection))){
             using(var source=new Bitmap(Path.Combine(ImageDir,selection))){
                 var b=new Bitmap(ClientSize.Width,ClientSize.Height);
                 using(var g=Graphics.FromImage(b)){
@@ -211,26 +213,6 @@ internal sealed partial class WatcherWindow
             int index=i;var b=new PaletteCard{Text=names[i],Swatches=Palette(i),Selected=()=>theme==index,Accent=()=>clay,
                 Bounds=new Rectangle(px(52+(i%3)*182),px(184+(i/3)*82),px(171),px(70)),Cursor=Cursors.Hand};
             prefs.Controls.Add(b);b.Click+=delegate{theme=index;appearance();SaveTheme();};
-            if(names[index]=="Frosted Glass"){
-                var dots=new Button{Text="•••",AccessibleName="Frosted Glass options",FlatStyle=FlatStyle.Flat,
-                    Bounds=new Rectangle(b.Right-px(41),b.Top+px(32),px(32),px(29)),Cursor=Cursors.Hand,
-                    Margin=Padding.Empty,Padding=Padding.Empty,UseVisualStyleBackColor=false};
-                dots.FlatAppearance.BorderSize=0;
-                prefs.Controls.Add(dots);dots.BringToFront();
-                var sources=new ContextMenuStrip{ShowImageMargin=false,ShowCheckMargin=true,Font=Font};
-                foreach(string option in new[]{"Desktop wallpaper","Live behind window"}){
-                    bool live=option=="Live behind window";
-                    sources.Items.Add(option,null,delegate{theme=index;liveGlass=live;appearance();SaveTheme();});
-                }
-                dots.Click+=delegate{
-                    var palette=Palette(theme);
-                    sources.BackColor=palette[3];sources.ForeColor=palette[1];
-                    ((ToolStripMenuItem)sources.Items[0]).Checked=!liveGlass;
-                    ((ToolStripMenuItem)sources.Items[1]).Checked=liveGlass;
-                    sources.Show(dots,new Point(dots.Width-sources.PreferredSize.Width,dots.Height));
-                };
-                dots.Disposed+=delegate{sources.Dispose();};
-            }
         }
         var plus=button(prefs,"+",234,348,171,62);plus.Font=new Font("Segoe UI Light",19);plus.AccessibleName="Open image library";
         button(prefs,"Back to overview",52,435,152,40).Click+=delegate{show(null);};
@@ -273,9 +255,16 @@ internal sealed partial class WatcherWindow
         }};
         string settings=Path.Combine(data,"appearance.txt");
         TopMost=true;
-        if(File.Exists(settings)){var lines=File.ReadAllLines(settings);theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));TopMost=lines.Length<4 || lines[3]!="unpinned";liveGlass=lines.Length>2 && lines[2]=="live";if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];}
+        if(File.Exists(settings)){
+            var lines=File.ReadAllLines(settings);
+            theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));
+            // Earlier versions stored a glass source before the pin setting.
+            int pinLine=lines.Length>=4 ? 3 : 2;
+            TopMost=lines.Length<=pinLine || lines[pinLine]!="unpinned";
+            if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];
+        }
         appearance();
-        InstallGlassRefresh();
         InstallImageRestore();
     }
 }
+

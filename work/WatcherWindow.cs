@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Linq;
@@ -7,11 +7,6 @@ using System.Windows.Forms;
 
 internal sealed partial class WatcherWindow : Form
 {
-    // Compose transparent child controls with their parent before presenting a frame.
-    bool compositeGlassFrames;
-    protected override CreateParams CreateParams {
-        get { var cp=base.CreateParams; if(compositeGlassFrames)cp.ExStyle |= 0x02000000; return cp; }
-    }
     readonly Label heading = new Label();
     readonly Label detail = new Label();
     readonly Label artist = new Label();
