@@ -774,4 +774,10 @@
     <WindowsMedia>Switch to Freedom today · Freedom Mobile</WindowsMedia>
     <RestartMilliseconds>2016</RestartMilliseconds>
   </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-12T23:01:40.846592Z</ConfirmedUtc>
+    <Reason>No recognized track; Next and Previous disabled</Reason>
+    <WindowsMedia>Join now. T&amp;Cs apply 19+ · PlayOJO</WindowsMedia>
+    <RestartMilliseconds>4517</RestartMilliseconds>
+  </BreakRecord>
 </ArrayOfBreakRecord>

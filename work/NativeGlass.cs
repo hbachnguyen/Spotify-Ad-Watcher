@@ -27,16 +27,16 @@ internal sealed partial class WatcherWindow
 
     void ConfigureGlass(Color[] palette) {
         bool enable=Glass && EffectsAvailable();
-        if(Opacity!=1)Opacity=1;
+
         if(enable)acrylicActive=ApplyAcrylic(Handle,true);
         else if(acrylicActive){
             ApplyAcrylic(Handle,false);
             acrylicActive=false;
         }
+        // Apply alpha only to the backdrop. Keep the foreground opaque even
+        // when Windows disables effects and the solid palette is used.
         if(acrylicActive)palette[0]=Color.Black;
-        else if(Glass && !SystemInformation.HighContrast)Opacity=235.0/255;
     }
-
     bool glassUpdatePending;
     void QueueGlassUpdate(){
         if(glassUpdatePending || !Glass || IsDisposed || Disposing || !IsHandleCreated)return;
@@ -56,8 +56,8 @@ internal sealed partial class WatcherWindow
 
     static bool ApplyAcrylic(IntPtr handle,bool enabled) {
         const int accentEnableAcrylicBlurBehind=4, windowAccentPolicy=19;
-        // AABBGGRR, dark charcoal over a live, compositor-blurred background.
-        var policy=new AccentPolicy { State=enabled?accentEnableAcrylicBlurBehind:0, GradientColor=enabled?0xBB282424u:0u };
+        // AABBGGRR, 70% dark charcoal over a live, compositor-blurred background.
+        var policy=new AccentPolicy { State=enabled?accentEnableAcrylicBlurBehind:0, GradientColor=enabled?0xB3282424u:0u };
         int size=Marshal.SizeOf(policy);
         var buffer=Marshal.AllocHGlobal(size);
         try {
