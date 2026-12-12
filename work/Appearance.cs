@@ -102,6 +102,7 @@ internal sealed partial class WatcherWindow
     internal static void PaintSurface(Control control,Graphics g){
         var form=control.FindForm();
         if(form==null || control.Parent.BackColor.A==255 && control.Parent!=form){g.Clear(control.Parent.BackColor);return;}
+        if(ClearGlass(form,g))return;
         g.Clear(form.BackColor);
         if(form.BackgroundImage==null)return;
         Point offset=form.PointToClient(control.PointToScreen(Point.Empty));
@@ -109,11 +110,12 @@ internal sealed partial class WatcherWindow
     }
     void ApplyAppearance(){
         var p=Palette(theme);
+        ConfigureGlass(p);
         BackColor=p[0];ForeColor=p[1];clay=p[5];
         StyleChildren(this,p);Toggle.BackColor=p[5];Toggle.ForeColor=p[6];artist.ForeColor=lastBreak.ForeColor=p[2];
         var old=BackgroundImage; BackgroundImage=null;if(old!=null)old.Dispose();
-        // CornerNote dark glass (#EB242428). Windows composites the window directly.
-        Opacity=Glass ? 235.0/255 : 1.0;
+        if(acrylicActive)ranges.BackColor=Color.FromArgb(36,36,40);
+
         if(!Glass && selection!="" && File.Exists(Path.Combine(ImageDir,selection))){
             using(var source=new Bitmap(Path.Combine(ImageDir,selection))){
                 var b=new Bitmap(ClientSize.Width,ClientSize.Height);

@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Drawing;
 using System.Linq;
 using System.Windows.Forms;
@@ -29,7 +29,7 @@ internal sealed class SlimScrollBar : Control
         }
     }
     protected override void OnPaintBackground(PaintEventArgs e){
-        var f=FindForm();if(f==null)return;e.Graphics.Clear(f.BackColor);
+        var f=FindForm();if(f==null || WatcherWindow.ClearGlass(f,e.Graphics))return;e.Graphics.Clear(f.BackColor);
         if(f.BackgroundImage!=null){var p=f.PointToClient(PointToScreen(Point.Empty));e.Graphics.DrawImageUnscaled(f.BackgroundImage,-p.X,-p.Y);}
     }
     protected override void OnPaint(PaintEventArgs e){
@@ -85,7 +85,7 @@ internal class FixedViewport : Control
     }
     protected override void OnPaintBackground(PaintEventArgs e){
         var form=FindForm();
-        if(form==null || Width<1 || Height<1)return;
+        if(form==null || Width<1 || Height<1 || WatcherWindow.ClearGlass(form,e.Graphics))return;
         var at=form.PointToClient(PointToScreen(Point.Empty));
         if(backdrop==null || backdrop.Size!=ClientSize || origin!=at || source!=form.BackgroundImage || baseColor!=form.BackColor){
             if(backdrop!=null)backdrop.Dispose();

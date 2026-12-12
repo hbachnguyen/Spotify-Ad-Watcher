@@ -768,4 +768,10 @@
     <WindowsMedia>CPP Investments</WindowsMedia>
     <RestartMilliseconds>16098</RestartMilliseconds>
   </BreakRecord>
+  <BreakRecord>
+    <ConfirmedUtc>2026-12-12T22:55:30.3111944Z</ConfirmedUtc>
+    <Reason>No recognized track; Next and Previous disabled</Reason>
+    <WindowsMedia>Switch to Freedom today · Freedom Mobile</WindowsMedia>
+    <RestartMilliseconds>2016</RestartMilliseconds>
+  </BreakRecord>
 </ArrayOfBreakRecord>

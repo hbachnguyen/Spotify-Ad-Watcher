@@ -23,7 +23,13 @@ internal sealed partial class WatcherWindow : Form
             if (Enabled && ClientRectangle.Contains(PointToClient(MousePosition)))
                 fill = ControlPaint.Dark(fill, Capture ? .12f : .04f);
             RangeSelector.FillRound(e.Graphics, 0, 0, Width, Height, Height * .18f, fill);
-            TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? ForeColor : SystemColors.GrayText,
+            var watcher=FindForm() as WatcherWindow;
+            if(watcher!=null && watcher.acrylicActive){
+                // Preserve the button alpha under the glyphs.
+                using(var ink=new SolidBrush(Enabled?ForeColor:SystemColors.GrayText))
+                using(var format=new StringFormat{Alignment=StringAlignment.Center,LineAlignment=StringAlignment.Center})
+                    e.Graphics.DrawString(Text,Font,ink,ClientRectangle,format);
+            }else TextRenderer.DrawText(e.Graphics, Text, Font, ClientRectangle, Enabled ? ForeColor : SystemColors.GrayText,
                 TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter);
             if (Focused && ShowFocusCues)
                 ControlPaint.DrawFocusRectangle(e.Graphics, Rectangle.Inflate(ClientRectangle, -6, -5), ForeColor, fill);
@@ -180,6 +186,7 @@ internal sealed partial class WatcherWindow : Form
         const int windowCornerPreference = 33;
         int roundSmall = 3;
         DwmSetWindowAttribute(Handle, windowCornerPreference, ref roundSmall, sizeof(int));
+        if(acrylicActive)QueueGlassUpdate();
     }
 
     internal void Animate(Motion next)
@@ -201,6 +208,8 @@ internal sealed partial class WatcherWindow : Form
         const int wmSysCommand = 0x0112, scMove = 0xF010;
         if (message.Msg == wmSysCommand && (message.WParam.ToInt64() & 0xFFF0) == scMove) return;
         base.WndProc(ref message);
+        // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED, WM_POWERBROADCAST.
+        if(message.Msg==0x1A || message.Msg==0x31E || message.Msg==0x218)QueueGlassUpdate();
     }
 
     Statistics displayedStats; BreakRecord currentRestart; Action refreshRestarts;
