@@ -107,6 +107,7 @@ internal sealed partial class WatcherWindow
         g.DrawImageUnscaled(form.BackgroundImage,-offset.X,-offset.Y);
     }
     void ApplyAppearance(){
+        if(compositeGlassFrames!=Glass){compositeGlassFrames=Glass;if(IsHandleCreated)UpdateStyles();}
         if(!Glass)ResetGlass();var p=Palette(theme); BackColor=p[0];ForeColor=p[1];clay=p[5];
         StyleChildren(this,p);Toggle.BackColor=p[5];Toggle.ForeColor=p[6];artist.ForeColor=lastBreak.ForeColor=p[2];
         var old=BackgroundImage; BackgroundImage=null;if(old!=null)old.Dispose();
@@ -126,6 +127,30 @@ internal sealed partial class WatcherWindow
             }
         }
         Invalidate(true);
+    }
+    void InstallImageRestore(){
+        bool suspended=false, queued=false;
+        EventHandler check=delegate{
+            if(Disposing || IsDisposed)return;
+            if(!Visible || WindowState==FormWindowState.Minimized){
+                suspended=true;
+                return;
+            }
+            if(!suspended)return;
+            suspended=false;
+            if(queued || Glass || selection.Length==0 || !IsHandleCreated)return;
+            queued=true;
+            // Rebuild after Windows has restored the client surface and laid out its children.
+            BeginInvoke((MethodInvoker)delegate{
+                queued=false;
+                if(IsDisposed || Disposing || !Visible || WindowState==FormWindowState.Minimized ||
+                   Glass || selection.Length==0 || ClientSize.Width<1 || ClientSize.Height<1)return;
+                ApplyAppearance();
+                Refresh();
+            });
+        };
+        VisibleChanged+=check;
+        Resize+=check;
     }
     void InstallNavigation(Panel historyPage,Action refresh,float scale){
         Func<int,int> px=n=>(int)Math.Round(n*scale);
@@ -251,5 +276,6 @@ internal sealed partial class WatcherWindow
         if(File.Exists(settings)){var lines=File.ReadAllLines(settings);theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));TopMost=lines.Length<4 || lines[3]!="unpinned";liveGlass=lines.Length>2 && lines[2]=="live";if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];}
         appearance();
         InstallGlassRefresh();
+        InstallImageRestore();
     }
 }

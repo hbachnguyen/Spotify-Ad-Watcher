@@ -80,7 +80,6 @@ internal sealed class Watcher : ApplicationContext
         for (int i = 0; i < 50 && !player.HasExited; ++i)
             await Task.Delay(100);
         if (!player.HasExited) throw new IOException("Spotify did not close.");
-        await Task.Delay(650);
         // SW_SHOWMINNOACTIVE also asks Windows to leave focus on the user's current app.
         const int showMinimizedWithoutActivation = 7;
         if (ShellExecute(IntPtr.Zero, "open", path, "--minimized", Path.GetDirectoryName(path),

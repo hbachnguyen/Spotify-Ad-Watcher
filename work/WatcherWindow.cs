@@ -8,8 +8,9 @@ using System.Windows.Forms;
 internal sealed partial class WatcherWindow : Form
 {
     // Compose transparent child controls with their parent before presenting a frame.
+    bool compositeGlassFrames;
     protected override CreateParams CreateParams {
-        get { var cp=base.CreateParams; cp.ExStyle |= 0x02000000; return cp; }
+        get { var cp=base.CreateParams; if(compositeGlassFrames)cp.ExStyle |= 0x02000000; return cp; }
     }
     readonly Label heading = new Label();
     readonly Label detail = new Label();
@@ -274,15 +275,16 @@ internal sealed partial class WatcherWindow : Form
     int bottomPadding;
     void LayoutTrack()
     {
-        int artWidth=cover.Width;
         int artBottom=cover.Bottom;
         int extent=hasCover?cover.ArtworkExtent:cover.SleeveSize;
         heading.Top=artBottom-extent-heading.Height-(int)Math.Round(cover.SleeveSize*15.0/70);
-        int left = hasCover ? cover.Left+artWidth+cover.SleeveSize/5 : cover.Left;
+        int left = hasCover ? cover.Left+extent+cover.SleeveSize/5 : cover.Left;
         int right=ClientSize.Width-cover.Left;
         int buttonSize=cover.SleeveSize/2;
         songHeart.SetBounds(right-buttonSize,artBottom-buttonSize,buttonSize,buttonSize);
-        int width = Math.Max(1,right-left-(currentSong==null?0:buttonSize));
+        // Reserve the expanded footprint so text stays on the same baseline during the slide.
+        int reserved=hasCover?cover.Width-extent:0;
+        int width = Math.Max(1,right-left-reserved-(currentSong==null?0:buttonSize));
         int line = cover.SleeveSize * 2 / 5;
         int middle = artBottom-cover.SleeveSize/2;
         if (hasCover && artist.Text.Length > 0) {
