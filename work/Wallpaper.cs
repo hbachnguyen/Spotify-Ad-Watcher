@@ -10,8 +10,8 @@ using Microsoft.Win32;
 
 internal sealed partial class WatcherWindow
 {
-    bool useWallpaper;
-    bool WallpaperMode { get { return Glass && useWallpaper; } }
+
+    bool WallpaperMode { get { return Glass && glassSource==GlassSource.Wallpaper; } }
     bool CanShowWallpaper { get { return WallpaperMode && Visible && IsHandleCreated &&
         !IsDisposed && !Disposing && WindowState!=FormWindowState.Minimized &&
         ClientSize.Width>0 && ClientSize.Height>0; } }

@@ -7,6 +7,7 @@ using System.Threading;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 class ActualGlass {
+    [DllImport("user32.dll")] static extern IntPtr SendMessage(IntPtr h,int msg,IntPtr w,IntPtr l);
     [DllImport("dwmapi.dll")] static extern int DwmFlush();
     static IEnumerable<Control> Tree(Control f){
         return f.Controls.Cast<Control>().SelectMany(x=>new[]{x}.Concat(Tree(x)));
@@ -35,7 +36,7 @@ class ActualGlass {
                     throw new Exception("Artwork leaked backdrop");
             }
             if(name=="opaque"){
-                if(left!=25 || right!=25)throw new Exception("Failed to return to Midnight");
+                if(f.BackColor.ToArgb()!=Color.FromArgb(25,36,49).ToArgb() || f.BackgroundImage==null || b.GetPixel(100,110).G<50)throw new Exception("Midnight image not restored");
             }else if(f.BackColor.ToArgb()==Color.Black.ToArgb()){
                 if((name=="first"?left-right:right-left)<12)throw new Exception("Backdrop did not respond: "+name);
                 if(max-min>10)throw new Exception("Unexpected stripe contrast: "+name);
@@ -88,9 +89,40 @@ class ActualGlass {
         if(!((ToolStripMenuItem)menu.Items[1]).Checked)throw new Exception("Wallpaper menu");
 
         Console.WriteLine("Wallpaper menu, opacity, alignment, restore and reopen passed: "+screen);
+        TestThemeImage(f,back,path,menu,dots);
         menu.Items[0].PerformClick();menu.Close();Pump();
         if(f.BackgroundImage!=null || File.ReadAllLines(path)[2]!="live")throw new Exception("Live selection");
         Snap(f,"live again");
+    }
+
+    static void TestThemeImage(WatcherWindow f,Form back,string path,ContextMenuStrip menu,Button dots){
+        if(menu.Items.Count!=3 || menu.Items[2].Text!="Theme image")throw new Exception("Theme image menu missing");
+        menu.Items[2].PerformClick();menu.Close();Pump();
+        var line=File.ReadAllLines(path);
+        if(line[2]!="image" || f.Opacity!=1 || f.BackgroundImage==null)throw new Exception("Theme image not applied");
+        var p=Pixel(f);
+        if(p.G<90 || p.R>40 || p.B>40)throw new Exception("Expected tinted green: "+p);
+        var frame=f.BackgroundImage;
+        f.Left+=18;back.Refresh();Pump(16);DwmFlush();DwmFlush();
+        if(Pixel(f)!=p || frame!=f.BackgroundImage)throw new Exception("Theme image moved or reloaded: "+Pixel(f)+" expected "+p+" cached="+(frame==f.BackgroundImage));
+        f.Left-=18;
+        f.WindowState=FormWindowState.Minimized;Pump(10);
+        // Reproduce a wallpaper settings notification while the client area is 0 x 0.
+        SendMessage(f.Handle,0x1A,(IntPtr)20,IntPtr.Zero);Pump(5);
+        if(f.BackgroundImage!=frame)throw new Exception("Minimize lost saved image");
+        f.WindowState=FormWindowState.Normal;Pump(6);DwmFlush();
+        if(f.BackgroundImage!=frame || Pixel(f)!=p)throw new Exception("Image restore failed");
+        f.Hide();Pump(6);f.Reveal();Pump();
+        if(Pixel(f)!=p)throw new Exception("Image tray restore failed");
+        using(var other=new WatcherWindow()){
+            other.BindHistory(new History());
+            other.Show(f);Pump();
+            if(other.BackgroundImage==null || Pixel(other)!=p || !other.TopMost)throw new Exception("Image mode reopen failed");
+        }
+        f.Activate();Pump(8);dots.PerformClick();Pump(10);
+        if(!((ToolStripMenuItem)menu.Items[2]).Checked)throw new Exception("Image menu selection");
+        menu.Close();
+        Console.WriteLine("Theme image, tint, position, restore, tray and reopen passed: "+p);
     }
 
     [STAThread] static int Main(){
@@ -98,8 +130,15 @@ class ActualGlass {
         Directory.CreateDirectory(data);
         string path=Path.Combine(data,"appearance.txt");
         byte[] saved=File.Exists(path)?File.ReadAllBytes(path):null;
+        string id=Guid.NewGuid().ToString("N")+".png";
+        Directory.CreateDirectory(Path.Combine(data,"Backgrounds"));
+        string fixture=Path.Combine(data,"Backgrounds",id);
         try{
-        File.WriteAllLines(path,new[]{"Frosted Glass","","pinned"});
+        using(var b=new Bitmap(360,480)){
+            using(var g=Graphics.FromImage(b))g.Clear(Color.Lime);
+            b.Save(fixture,System.Drawing.Imaging.ImageFormat.Png);
+        }
+        File.WriteAllLines(path,new[]{"Frosted Glass",id,"pinned"});
         bool flip=false;
         using(var back=new Form{BackColor=Color.Red,FormBorderStyle=FormBorderStyle.None,
             StartPosition=FormStartPosition.CenterScreen,Size=new Size(920,950),TopMost=true})
@@ -124,9 +163,18 @@ class ActualGlass {
             rows.Parent.Show();rows.Parent.BringToFront();Pump(15);Snap(f,"history");
             
         }
+        File.WriteAllLines(path,new[]{"Frosted Glass","","live","pinned"});
+        using(var empty=new WatcherWindow()){
+            empty.BindHistory(new History());empty.Show();Pump(10);
+            var dots=Tree(empty).OfType<Button>().Single(x=>x.AccessibleName=="Frosted Glass options");
+            dots.Parent.Show();dots.Parent.BringToFront();dots.PerformClick();Pump(8);
+            dots.ContextMenuStrip.Items[2].PerformClick();dots.ContextMenuStrip.Close();Pump(12);
+            if(!Tree(empty).OfType<Button>().Any(x=>x.Text=="Upload image" && x.Visible))throw new Exception("No image picker");
+            Console.WriteLine("Empty selection opened image library");
+        }
         return 0;
         }catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
-        finally{if(saved==null)File.Delete(path);else File.WriteAllBytes(path,saved);}
+        finally{File.Delete(fixture);if(saved==null)File.Delete(path);else File.WriteAllBytes(path,saved);}
     }
 }
 

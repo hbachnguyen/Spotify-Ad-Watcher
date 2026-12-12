@@ -26,7 +26,7 @@ internal sealed partial class WatcherWindow
     }
 
     void ConfigureGlass(Color[] palette) {
-        bool enable=Glass && !useWallpaper && EffectsAvailable();
+        bool enable=Glass && glassSource==GlassSource.Live && EffectsAvailable();
 
         if(enable)acrylicActive=ApplyAcrylic(Handle,true);
         else if(acrylicActive){
@@ -37,13 +37,15 @@ internal sealed partial class WatcherWindow
         // when Windows disables effects and the solid palette is used.
         if(acrylicActive)palette[0]=Color.Black;
     }
+    // System notifications affect native glass and wallpaper, never a saved image.
+    bool NeedsSystemGlass { get { return Glass && glassSource!=GlassSource.Image; } }
     bool glassUpdatePending;
     void QueueGlassUpdate(){
-        if(glassUpdatePending || !Glass || IsDisposed || Disposing || !IsHandleCreated)return;
+        if(glassUpdatePending || !NeedsSystemGlass || IsDisposed || Disposing || !IsHandleCreated)return;
         glassUpdatePending=true;
         BeginInvoke((MethodInvoker)delegate{
             glassUpdatePending=false;
-            if(!IsDisposed && !Disposing && Glass && IsHandleCreated)ApplyAppearance();
+            if(!IsDisposed && !Disposing && NeedsSystemGlass && IsHandleCreated)ApplyAppearance();
         });
     }
 
