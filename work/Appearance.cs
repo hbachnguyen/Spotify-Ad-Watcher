@@ -85,7 +85,7 @@ internal sealed partial class WatcherWindow
         try {
             Directory.CreateDirectory(data);
             string path=Path.Combine(data,"appearance.txt");
-            File.WriteAllLines(path+".tmp",new[]{names[theme],selection,TopMost?"pinned":"unpinned"});
+            File.WriteAllLines(path+".tmp",new[]{names[theme],selection,useWallpaper?"wallpaper":"live",TopMost?"pinned":"unpinned"});
             if(File.Exists(path)) File.Replace(path+".tmp",path,null); else File.Move(path+".tmp",path);
         } catch(Exception e){MessageBox.Show(this,e.Message,"Saving appearance");}
     }
@@ -113,7 +113,7 @@ internal sealed partial class WatcherWindow
         ConfigureGlass(p);
         BackColor=p[0];ForeColor=p[1];clay=p[5];
         StyleChildren(this,p);Toggle.BackColor=p[5];Toggle.ForeColor=p[6];artist.ForeColor=lastBreak.ForeColor=p[2];
-        var old=BackgroundImage; BackgroundImage=null;if(old!=null)old.Dispose();
+        PrepareBackground();
         if(acrylicActive)ranges.BackColor=Color.FromArgb(36,36,40);
 
         if(!Glass && selection!="" && File.Exists(Path.Combine(ImageDir,selection))){
@@ -156,6 +156,61 @@ internal sealed partial class WatcherWindow
         VisibleChanged+=check;
         Resize+=check;
     }
+    sealed class GlassMenuButton : Button {
+        internal GlassMenuButton(){
+            DoubleBuffered=true;
+            AccessibleName="Frosted Glass options";
+            Cursor=Cursors.Hand;
+        }
+        protected override void OnPaint(PaintEventArgs e){
+            var g=e.Graphics;
+            g.Clear(BackColor);
+            g.SmoothingMode=SmoothingMode.AntiAlias;
+            float unit=Height/26f;
+            if(ClientRectangle.Contains(PointToClient(MousePosition)) || Focused && ShowFocusCues)
+                RangeSelector.FillRound(g,0,0,Width,Height,5*unit,Color.FromArgb(26,ForeColor));
+            using(var ink=new SolidBrush(ForeColor))
+                for(int i=-1;i<=1;i++)g.FillEllipse(ink,Width/2f+(i*5-1.3f)*unit,Height/2f-1.3f*unit,2.6f*unit,2.6f*unit);
+        }
+    }
+    void AddGlassMenu(Panel prefs,Button tile,int index,Func<int,int> px){
+        var dots=new GlassMenuButton{
+            Bounds=new Rectangle(tile.Right-px(38),tile.Top+px(34),px(30),px(26))};
+        prefs.Controls.Add(dots);
+        dots.BringToFront();
+        var menu=new ContextMenuStrip{DropShadowEnabled=false,AutoSize=false,ShowImageMargin=false,
+            ShowCheckMargin=false,Font=Font,Padding=new Padding(0,px(6),0,px(6)),
+            Renderer=new NavigationRenderer(()=>Palette(theme),px(6))};
+        menu.LayoutStyle=ToolStripLayoutStyle.Flow;
+        var flow=(FlowLayoutSettings)menu.LayoutSettings;
+        flow.FlowDirection=FlowDirection.TopDown;
+        flow.WrapContents=false;
+        menu.Size=new Size(px(178),2*px(32)+menu.Padding.Vertical);
+        foreach(string name in new[]{"Live background","Desktop wallpaper"}){
+            bool wallpaper=name=="Desktop wallpaper";
+            var item=new ToolStripMenuItem(name){AutoSize=false,Size=new Size(menu.ClientSize.Width,px(32)),
+                Margin=Padding.Empty,Padding=Padding.Empty};
+            item.Click+=delegate{
+                theme=index;
+                useWallpaper=wallpaper;
+                ApplyAppearance();
+                SaveTheme();
+            };
+            menu.Items.Add(item);
+        }
+        menu.Opening+=delegate{
+            var p=Palette(theme);
+            menu.BackColor=p[3];
+            foreach(ToolStripMenuItem item in menu.Items){
+                item.ForeColor=p[1];
+                item.Checked=item==menu.Items[useWallpaper?1:0];
+            }
+        };
+        dots.ContextMenuStrip=menu;
+        dots.Click+=delegate{menu.Show(prefs,new Point(tile.Right-menu.Width,tile.Bottom+px(4)));};
+        dots.Disposed+=delegate{menu.Dispose();};
+    }
+
     void InstallNavigation(Panel historyPage,Action refresh,float scale){
         Func<int,int> px=n=>(int)Math.Round(n*scale);
         var restarts=new Panel{Tag="backgroundSurface"};var prefs=new Panel{Tag="backgroundSurface"};var library=new Panel{Tag="backgroundSurface"};
@@ -215,6 +270,7 @@ internal sealed partial class WatcherWindow
             int index=i;var b=new PaletteCard{Text=names[i],Swatches=Palette(i),Selected=()=>theme==index,Accent=()=>clay,
                 Bounds=new Rectangle(px(52+(i%3)*182),px(184+(i/3)*82),px(171),px(70)),Cursor=Cursors.Hand};
             prefs.Controls.Add(b);b.Click+=delegate{theme=index;appearance();SaveTheme();};
+            if(names[index]=="Frosted Glass")AddGlassMenu(prefs,b,index,px);
         }
         var plus=button(prefs,"+",234,348,171,62);plus.Font=new Font("Segoe UI Light",19);plus.AccessibleName="Open image library";
         button(prefs,"Back to overview",52,435,152,40).Click+=delegate{show(null);};
@@ -260,12 +316,14 @@ internal sealed partial class WatcherWindow
         if(File.Exists(settings)){
             var lines=File.ReadAllLines(settings);
             theme=Math.Max(0,Array.IndexOf(names,lines.FirstOrDefault()));
-            // Earlier versions stored a glass source before the pin setting.
+            // Single-mode builds used three lines with the pin on line three.
+            useWallpaper=lines.Length>=4 && lines[2]=="wallpaper";
             int pinLine=lines.Length>=4 ? 3 : 2;
             TopMost=lines.Length<=pinLine || lines[pinLine]!="unpinned";
             if(lines.Length>1 && System.Text.RegularExpressions.Regex.IsMatch(lines[1],@"\A[0-9a-f]{32}\.png\z"))selection=lines[1];
         }
         appearance();
+        InstallWallpaper();
         InstallImageRestore();
     }
 }

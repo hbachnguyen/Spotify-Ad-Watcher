@@ -26,7 +26,7 @@ internal sealed partial class WatcherWindow
     }
 
     void ConfigureGlass(Color[] palette) {
-        bool enable=Glass && EffectsAvailable();
+        bool enable=Glass && !useWallpaper && EffectsAvailable();
 
         if(enable)acrylicActive=ApplyAcrylic(Handle,true);
         else if(acrylicActive){

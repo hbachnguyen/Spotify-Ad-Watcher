@@ -186,7 +186,7 @@ internal sealed partial class WatcherWindow : Form
         const int windowCornerPreference = 33;
         int roundSmall = 3;
         DwmSetWindowAttribute(Handle, windowCornerPreference, ref roundSmall, sizeof(int));
-        if(acrylicActive)QueueGlassUpdate();
+        if(Glass)QueueGlassUpdate();
     }
 
     internal void Animate(Motion next)
@@ -208,6 +208,11 @@ internal sealed partial class WatcherWindow : Form
         const int wmSysCommand = 0x0112, scMove = 0xF010;
         if (message.Msg == wmSysCommand && (message.WParam.ToInt64() & 0xFFF0) == scMove) return;
         base.WndProc(ref message);
+        // Wallpaper changes, display reconfiguration and DPI transitions.
+        if(WallpaperMode && (message.Msg==0x1A || message.Msg==0x7E || message.Msg==0x2E0)){
+            ScheduleWallpaper();
+            return;
+        }
         // WM_SETTINGCHANGE, WM_DWMCOMPOSITIONCHANGED, WM_POWERBROADCAST.
         if(message.Msg==0x1A || message.Msg==0x31E || message.Msg==0x218)QueueGlassUpdate();
     }

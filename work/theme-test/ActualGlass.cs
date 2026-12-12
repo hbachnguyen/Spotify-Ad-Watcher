@@ -11,7 +11,7 @@ class ActualGlass {
     static IEnumerable<Control> Tree(Control f){
         return f.Controls.Cast<Control>().SelectMany(x=>new[]{x}.Concat(Tree(x)));
     }
-    static void Pump(int n=22){
+    static void Pump(int n=33){
         for(int i=0;i<n;i++){Application.DoEvents();Thread.Sleep(20);}
     }
     static void Snap(Form f,string name){
@@ -44,6 +44,55 @@ class ActualGlass {
             Console.WriteLine(name+" "+b.GetPixel(100,110)+" "+b.GetPixel(b.Width-100,110));
         }
     }
+    static void WaitFrame(WatcherWindow f,Image previous){
+        for(int i=0;i<200 && (f.BackgroundImage==null || f.BackgroundImage==previous);i++)Pump(1);
+        if(f.BackgroundImage==null || f.BackgroundImage==previous)throw new Exception("Wallpaper did not refresh");
+        Pump(10);DwmFlush();DwmFlush();
+    }
+    static Color Pixel(WatcherWindow f){
+        using(var b=new Bitmap(1,1))
+        using(var g=Graphics.FromImage(b)){
+            g.CopyFromScreen(f.PointToScreen(new Point(100,110)),Point.Empty,b.Size);
+            return b.GetPixel(0,0);
+        }
+    }
+    static void TestWallpaper(WatcherWindow f,Form back,string path){
+        var dots=Tree(f).OfType<Button>().Single(x=>x.AccessibleName=="Frosted Glass options");
+        dots.PerformClick();Pump(10);
+        var menu=dots.ContextMenuStrip;
+        if(!menu.Visible || !((ToolStripMenuItem)menu.Items[0]).Checked)throw new Exception("Live menu");
+        menu.Items[1].PerformClick();menu.Close();
+        WaitFrame(f,null);
+        if(File.ReadAllLines(path)[2]!="wallpaper" || f.Opacity!=1)throw new Exception("Wallpaper selection");
+                var before=(Bitmap)f.BackgroundImage;
+        var screen=Pixel(f);
+        if(before.GetPixel(100,110).ToArgb()!=screen.ToArgb())throw new Exception("Incorrect wallpaper surface "+screen+" vs "+before.GetPixel(100,110));
+        var detail=before.GetPixel(178,130);
+        back.Refresh();DwmFlush();DwmFlush();
+        if(screen!=Pixel(f))throw new Exception("Wallpaper is showing other windows");
+        var loc=f.Location;
+        f.Left+=48; WaitFrame(f,before);
+        var after=(Bitmap)f.BackgroundImage;
+        if(after.GetPixel(130,130)!=detail)throw new Exception("Crop moved with window");
+        f.Location=loc;WaitFrame(f,after);
+        var restored=f.BackgroundImage;
+        f.WindowState=FormWindowState.Minimized;Pump(12);f.Reveal();WaitFrame(f,restored);
+        restored=f.BackgroundImage;f.Hide();Pump(6);f.Reveal();WaitFrame(f,restored);
+        using(var other=new WatcherWindow()){
+            other.BindHistory(new History());
+            if(!other.TopMost)throw new Exception("Pin lost");
+            other.Show(f);WaitFrame(other,null);
+        }
+        f.Activate();Pump(10);
+        dots.PerformClick();Pump(12);
+        if(!((ToolStripMenuItem)menu.Items[1]).Checked)throw new Exception("Wallpaper menu");
+
+        Console.WriteLine("Wallpaper menu, opacity, alignment, restore and reopen passed: "+screen);
+        menu.Items[0].PerformClick();menu.Close();Pump();
+        if(f.BackgroundImage!=null || File.ReadAllLines(path)[2]!="live")throw new Exception("Live selection");
+        Snap(f,"live again");
+    }
+
     [STAThread] static int Main(){
         string data=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Data");
         Directory.CreateDirectory(data);
@@ -65,7 +114,7 @@ class ActualGlass {
             flip=true;back.Refresh();DwmFlush();DwmFlush();Snap(f,"flipped");
             var buttons=Tree(f).OfType<Button>().ToList();
             var tile=buttons.Single(x=>x.Text=="Frosted Glass");
-            tile.Parent.Show();tile.Parent.BringToFront();Pump();Snap(f,"tiles");
+            tile.Parent.Show();tile.Parent.BringToFront();Pump();Snap(f,"tiles");TestWallpaper(f,back,path);
             buttons.Single(x=>x.Text=="Midnight").PerformClick();Pump();Snap(f,"opaque");
             tile.PerformClick();Pump();Snap(f,"again");
             f.WindowState=FormWindowState.Minimized;Pump(12);f.Reveal();Pump();Snap(f,"restore");
@@ -80,3 +129,5 @@ class ActualGlass {
         finally{if(saved==null)File.Delete(path);else File.WriteAllBytes(path,saved);}
     }
 }
+
+
