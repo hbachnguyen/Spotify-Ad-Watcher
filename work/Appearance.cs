@@ -229,14 +229,62 @@ internal sealed partial class WatcherWindow
         dots.Disposed+=delegate{menu.Dispose();};
     }
 
-    void InstallNavigation(Panel historyPage,Action refresh,float scale){
-        Func<int,int> px=n=>(int)Math.Round(n*scale);
-        var restarts=new Panel{Tag="backgroundSurface"};var prefs=new Panel{Tag="backgroundSurface"};var library=new Panel{Tag="backgroundSurface"};
-        foreach(var page in new[]{historyPage,prefs,library,restarts}){
-            page.Dock=DockStyle.None;page.Bounds=new Rectangle(0,px(70),ClientSize.Width,ClientSize.Height-px(70));page.Visible=false;
-            if(page.Parent==null) Controls.Add(page);
+    // Composite only the navigation area. The header animation and the
+    // top-level Acrylic window keep their normal paint paths.
+    sealed class PageHost : Panel {
+        protected override CreateParams CreateParams {
+            get {
+                const int WS_EX_COMPOSITED=0x02000000;
+                var cp=base.CreateParams;
+                cp.ExStyle|=WS_EX_COMPOSITED;
+                return cp;
+            }
         }
-        Action<Panel> show=page=>{cover.SetOverview(page==null);foreach(var panel in new[]{historyPage,prefs,library,restarts})panel.Visible=panel==page;if(page!=null)page.BringToFront();if(page==historyPage)refresh();if(page==restarts)refreshRestarts();};
+        protected override void OnPaintBackground(PaintEventArgs e){
+            PaintSurface(this,e.Graphics);
+        }
+    }
+
+    void InstallNavigation(Panel historyPage,float scale){
+        Func<int,int> px=n=>(int)Math.Round(n*scale);
+        var host=new PageHost{Tag="backgroundSurface",
+            Bounds=new Rectangle(0,px(70),ClientSize.Width,ClientSize.Height-px(70))};
+        var overview=new Panel{Tag="backgroundSurface",Bounds=host.ClientRectangle};
+        var restarts=new Panel{Tag="backgroundSurface"};
+        var prefs=new Panel{Tag="backgroundSurface"};
+        var library=new Panel{Tag="backgroundSurface"};
+        // Preserve the scaled coordinates of the existing overview controls.
+        foreach(var c in Controls.Cast<Control>().Where(c=>c!=historyPage && (c.Top>=host.Top || c==songHeart)).ToArray()){
+            c.Top-=host.Top;
+            overview.Controls.Add(c);
+        }
+        host.Controls.Add(overview);
+        foreach(var page in new[]{historyPage,prefs,library,restarts}){
+            page.Dock=DockStyle.None;
+            page.Bounds=host.ClientRectangle;
+            page.Visible=false;
+            host.Controls.Add(page);
+        }
+        Controls.Add(host);
+        Panel current=overview;
+        Action<Panel> show=destination=>{
+            var next=destination??overview;
+            if(next==current)return;
+            host.SuspendLayout();
+            try{
+                cover.SetOverview(next==overview);
+                next.BringToFront();
+                next.Show();
+                if(next==restarts)refreshRestarts();
+                current.Hide();
+                current=next;
+            }finally{
+                host.ResumeLayout(true);
+            }
+            host.Invalidate(true);
+            host.Update();
+        };
+
         foreach(var c in Controls.Cast<Control>().Where(c=>c==mark || c.Text=="Spotify Ad Watcher")){c.Cursor=Cursors.Hand;c.Click+=delegate{show(null);};}
         Func<Control,string,int,int,int,int,Button> button=(parent,text,x,y,w,h)=>{
             var b=new RoundedButton{Text=text,Bounds=new Rectangle(px(x),px(y),px(w),px(h)),Cursor=Cursors.Hand};parent.Controls.Add(b);return b;};
@@ -266,7 +314,7 @@ internal sealed partial class WatcherWindow
             item.AutoSize=false;item.Size=new Size(px(154),px(30));
             item.Padding=Padding.Empty;item.Margin=Padding.Empty;
         }
-        hamburger.Disposed+=delegate{menu.Dispose();};
+        hamburger.ContextMenuStrip=menu;hamburger.Disposed+=delegate{menu.Dispose();};
         menu.LayoutStyle=ToolStripLayoutStyle.Flow;
         var flow=(FlowLayoutSettings)menu.LayoutSettings;
         flow.FlowDirection=FlowDirection.TopDown;flow.WrapContents=false;

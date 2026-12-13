@@ -28,9 +28,10 @@ class ActualGlass {
             if(name=="first" || name=="flipped"){
                 var cover=Tree(f).OfType<AlbumCover>().Single();
                 int step=cover.SleeveSize/4;
-                int y=cover.Bottom-2*step;
-                var dark=b.GetPixel(cover.Left+step,y);
-                var light=b.GetPixel(cover.Left+3*step,y);
+                var at=f.PointToClient(cover.PointToScreen(Point.Empty));
+                int y=at.Y+cover.Height-2*step;
+                var dark=b.GetPixel(at.X+step,y);
+                var light=b.GetPixel(at.X+3*step,y);
                 Console.WriteLine("cover "+dark+" "+light);
                 if(Math.Max(dark.R,Math.Max(dark.G,dark.B))>2 || Math.Min(light.R,Math.Min(light.G,light.B))<253)
                     throw new Exception("Artwork leaked backdrop");
@@ -101,6 +102,8 @@ class ActualGlass {
         var line=File.ReadAllLines(path);
         if(line[2]!="image" || f.Opacity!=1 || f.BackgroundImage==null)throw new Exception("Theme image not applied");
         var p=Pixel(f);
+        Console.WriteLine("screen "+p+" frame "+((Bitmap)f.BackgroundImage).GetPixel(100,110));
+        if(p.G<90){Pump(20);p=Pixel(f);Console.WriteLine("settled "+p);}
         if(p.G<90 || p.R>40 || p.B>40)throw new Exception("Expected tinted green: "+p);
         var frame=f.BackgroundImage;
         f.Left+=18;back.Refresh();Pump(16);DwmFlush();DwmFlush();
@@ -153,21 +156,22 @@ class ActualGlass {
             flip=true;back.Refresh();DwmFlush();DwmFlush();Snap(f,"flipped");
             var buttons=Tree(f).OfType<Button>().ToList();
             var tile=buttons.Single(x=>x.Text=="Frosted Glass");
-            tile.Parent.Show();tile.Parent.BringToFront();Pump();Snap(f,"tiles");TestWallpaper(f,back,path);
+            var menu=buttons.Single(x=>x.AccessibleName=="Menu").ContextMenuStrip;
+            menu.Items[3].PerformClick();Pump();Snap(f,"tiles");TestWallpaper(f,back,path);
             buttons.Single(x=>x.Text=="Midnight").PerformClick();Pump();Snap(f,"opaque");
             tile.PerformClick();Pump();Snap(f,"again");
             f.WindowState=FormWindowState.Minimized;Pump(12);f.Reveal();Pump();Snap(f,"restore");
             f.Hide();Pump(12);f.Reveal();Pump();Snap(f,"tray");
-            tile.Parent.Hide();
+            menu.Items[1].PerformClick();
             var rows=Tree(f).OfType<HistoryRows>().Single();
-            rows.Parent.Show();rows.Parent.BringToFront();Pump(15);Snap(f,"history");
+            Pump(15);Snap(f,"history");
             
         }
         File.WriteAllLines(path,new[]{"Frosted Glass","","live","pinned"});
         using(var empty=new WatcherWindow()){
             empty.BindHistory(new History());empty.Show();Pump(10);
             var dots=Tree(empty).OfType<Button>().Single(x=>x.AccessibleName=="Frosted Glass options");
-            dots.Parent.Show();dots.Parent.BringToFront();dots.PerformClick();Pump(8);
+            Tree(empty).OfType<Button>().Single(x=>x.AccessibleName=="Menu").ContextMenuStrip.Items[3].PerformClick();dots.PerformClick();Pump(8);
             dots.ContextMenuStrip.Items[2].PerformClick();dots.ContextMenuStrip.Close();Pump(12);
             if(!Tree(empty).OfType<Button>().Any(x=>x.Text=="Upload image" && x.Visible))throw new Exception("No image picker");
             Console.WriteLine("Empty selection opened image library");

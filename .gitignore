@@ -1,0 +1,6 @@
+# Local watcher data in installed, development and test builds.
+# Includes background images, covers, preferences, history and restart stats.
+Data/
+
+# Generated UI screenshot that can include the desktop background.
+/work/theme-test/actual.png

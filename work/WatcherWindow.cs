@@ -388,8 +388,7 @@ internal sealed partial class WatcherWindow : Form
         page.VisibleChanged+=delegate{if(!page.Visible)saved=false;else refresh();};
         history.Changed+=refresh;
         page.Controls.AddRange(new Control[]{list,subtitle,heading});
-        Controls.Add(page);
-        InstallNavigation(page, refresh, scale);
+        InstallNavigation(page,scale);
 
     }
 }
